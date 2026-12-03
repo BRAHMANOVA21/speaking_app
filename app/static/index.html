@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azərbaycan səs köməkçisi</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e7e9ee; --muted:#8a92a3; --accent:#3b82f6; --rec:#ef4444; --ok:#22c55e; --warn:#f59e0b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1100px; margin:0 auto; padding:24px; display:grid; grid-template-columns: 1fr 380px; gap:20px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns:1fr; } }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; }
+  .center { display:flex; flex-direction:column; align-items:center; gap:10px; padding:22px 0 10px; }
+  #mic { width:132px; height:132px; border-radius:50%; border:none; cursor:pointer; background:var(--accent); color:#fff;
+         font-size:15px; font-weight:600; box-shadow:0 8px 30px rgba(59,130,246,.35); transition:transform .1s, background .2s; }
+  #mic:active { transform:scale(.97); }
+  #mic.rec { background:var(--rec); box-shadow:0 0 0 0 rgba(239,68,68,.6); animation:pulse 1.4s infinite; }
+  #mic.busy { background:#4b5563; cursor:progress; box-shadow:none; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)} 70%{box-shadow:0 0 0 22px rgba(239,68,68,0)} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0)} }
+  #status { color:var(--muted); font-size:14px; min-height:20px; }
+  #level { width:220px; height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  #level > div { height:100%; width:0; background:var(--rec); transition:width .05s; }
+  #chat { display:flex; flex-direction:column; gap:10px; max-height:46vh; overflow:auto; padding-right:4px; }
+  .msg { padding:10px 12px; border-radius:10px; max-width:85%; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#1e3a8a; }
+  .msg.bot { align-self:flex-start; background:#232834; }
+  .msg .meta { font-size:11px; color:var(--muted); margin-top:4px; }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+  .row label { width:120px; color:var(--muted); font-size:13px; flex:none; }
+  input, select { flex:1; min-width:0; background:#0f1115; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; font-size:13px; }
+  button.small { background:#232834; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; cursor:pointer; font-size:13px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; margin-bottom:10px; }
+  .metrics { display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:13px; }
+  .metrics .k { color:var(--muted); }
+  .metrics .v { font-variant-numeric:tabular-nums; text-align:right; font-weight:600; }
+  .metrics .hl { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:12px; }
+  th, td { text-align:left; padding:5px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #log { font:11px/1.4 ui-monospace,Menlo,Consolas,monospace; color:var(--muted); max-height:160px; overflow:auto; margin-top:12px; white-space:pre-wrap; }
+  .err { color:var(--rec); }
+  .foot { color:var(--muted); font-size:11px; margin-top:14px; }
+  .foot a { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Azərbaycan səs köməkçisi</h1>
+    <div class="sub">speakwrite-azerbaijani (STT) → Luna → Matcha-TTS · <span id="styleLabel">Həyəcanlı</span></div>
+
+    <div class="panel">
+      <div class="center">
+        <button id="mic">Danışmağa<br>başla</button>
+        <div id="level"><div></div></div>
+        <div id="status">Hazırdır</div>
+      </div>
+      <div id="chat"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+        <button class="small" id="clear">Söhbəti təmizlə</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <details id="settingsBox">
+        <summary>Settings (Luna API key, model, voice)</summary>
+        <div class="row"><label>Luna API key</label><input id="apiKey" type="password" placeholder="sk-... (saved only in this browser)"></div>
+        <div class="row"><label>Base URL</label><input id="baseUrl"></div>
+        <div class="row"><label>Model</label><input id="model"></div>
+        <div class="row"><label>Reasoning effort</label>
+          <select id="reasoning"><option value="">(don't send)</option><option>minimal</option><option>low</option><option>medium</option><option>high</option></select></div>
+        <div class="row"><label>TTS style</label><select id="style"></select></div>
+        <div class="row"><label>Speech speed</label>
+          <select id="speed"><option value="0.85">Faster</option><option value="1.0" selected>Normal</option><option value="1.15">Slower</option></select></div>
+        <div class="row"><label>Min STT confidence</label><input id="minConf" type="number" min="0" max="1" step="0.05"></div>
+        <div class="foot">If the STT's average word confidence is below this, the app answers "Mən yalnız Azərbaycan dilində danışıram." without calling Luna (foreign speech gets low confidence). Set 0 to always ask Luna.</div>
+      </details>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Debugger · last turn</h2>
+      <div class="metrics" id="metrics"></div>
+      <table>
+        <thead><tr><th>#</th><th>TTS chunk</th><th class="n">synth</th><th class="n">audio</th><th class="n">ready at</th></tr></thead>
+        <tbody id="chunks"></tbody>
+      </table>
+      <div id="log"></div>
+    </div>
+    <div class="foot">
+      STT: <a href="https://huggingface.co/LocalDoc/speakwrite-azerbaijani" target="_blank">speakwrite-azerbaijani by LocalDoc</a> (CC BY-NC 4.0).
+    </div>
+  </div>
+</div>
+
+<script>
+const STYLE_NAMES = { neutral:"Neytral", softly:"Yumşaq", excited:"Həyəcanlı", playful:"Oynaq", slowly:"Yavaş", tired:"Yorğun", angry:"Əsəbi", whispering:"Pıçıltı" };
+const $ = id => document.getElementById(id);
+const store = { get:k => { try { return localStorage.getItem("azva_"+k); } catch { return null; } },
+                set:(k,v) => { try { localStorage.setItem("azva_"+k, v); } catch {} } };
+
+let history = [];
+let ws, cfg = {};
+let state = "idle";            // idle | rec | busy | speaking
+let mic = null;                // {ctx, stream, node, chunks}
+let playCtx = null, nextPlay = 0, sources = [];
+let tStop = 0, firstSoundMs = null, botEl = null, turn = null;
+
+// ---------------- settings ----------------
+async function loadConfig() {
+  cfg = await (await fetch("/api/config")).json();
+  const styles = cfg.styles.length ? cfg.styles : Object.keys(STYLE_NAMES);
+  $("style").innerHTML = styles.map(s => `<option value="${s}">${STYLE_NAMES[s]||s} (${s})</option>`).join("");
+  $("apiKey").value = store.get("apiKey") || "";
+  $("baseUrl").value = store.get("baseUrl") || cfg.base_url;
+  $("model").value = store.get("model") || cfg.model;
+  $("reasoning").value = store.get("reasoning") || "";
+  $("style").value = store.get("style") || cfg.style || "excited";
+  $("speed").value = store.get("speed") || "1.0";
+  $("minConf").value = store.get("minConf") ?? cfg.min_confidence;
+  if (cfg.api_key_in_env) $("apiKey").placeholder = "(using LUNA_API_KEY from .env)";
+  if (!$("apiKey").value && !cfg.api_key_in_env) $("settingsBox").open = true;
+  updateStyleLabel();
+}
+["apiKey","baseUrl","model","reasoning","style","speed","minConf"].forEach(id =>
+  $(id).addEventListener("change", () => { store.set(id, $(id).value); updateStyleLabel(); }));
+function updateStyleLabel() { $("styleLabel").textContent = STYLE_NAMES[$("style").value] || $("style").value; }
+
+// ---------------- websocket ----------------
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = e => typeof e.data === "string" ? onEvent(JSON.parse(e.data)) : onAudio(e.data);
+  ws.onclose = () => { log("socket closed, reconnecting…"); setTimeout(connect, 1000); };
+}
+
+function onEvent(ev) {
+  if (ev.type === "stt") {
+    turn.stt = ev;
+    addMsg("user", ev.text || "(heç nə eşidilmədi)", `STT ${ev.ms} ms · ${ev.audio_seconds.toFixed(1)} s audio · conf ${ev.confidence.toFixed(2)}`);
+    log(`STT ${ev.ms} ms  conf=${ev.confidence.toFixed(2)}  "${ev.text}"`);
+    setStatus("Luna düşünür…");
+  } else if (ev.type === "llm_first_token") {
+    turn.llmFirst = ev.ms; turn.tFirstToken = performance.now(); log(`LLM first token ${ev.ms} ms`);
+  } else if (ev.type === "llm_first_chunk") {
+    turn.tFirstChunk = performance.now(); log(`LLM first sentence complete ${ev.ms} ms`);
+  } else if (ev.type === "llm_delta") {
+    if (!botEl) botEl = addMsg("bot", "", "");
+    botEl.firstChild.textContent += ev.text; scrollChat();
+  } else if (ev.type === "llm_done") {
+    turn.llm = ev; log(ev.skipped ? `LLM skipped: ${ev.skipped}` : `LLM done ${ev.total_ms} ms`);
+  } else if (ev.type === "done") {
+    turn.done = ev;
+    if (turn.cancelled) { renderMetrics(); return; }
+    if (ev.answer && turn.stt && turn.stt.text) {
+      history.push({role:"user", content:turn.stt.text}, {role:"assistant", content:ev.answer});
+      history = history.slice(-12);
+    }
+    if (botEl) botEl.lastChild.textContent = `${ev.tts_chunks} TTS chunks · total ${ev.total_ms} ms`;
+    log(`done: total ${ev.total_ms} ms`);
+    if (!sources.length) finishTurn();
+  } else if (ev.type === "error") {
+    log("ERROR: " + ev.message, true); addMsg("bot", "⚠ " + ev.message, ""); finishTurn();
+  }
+  renderMetrics();
+}
+
+function onAudio(buf) {
+  if (!turn || turn.cancelled) return;
+  const hlen = new DataView(buf).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
+  const pcm = new Int16Array(buf.slice(4 + hlen));
+  turn.chunks.push(head);
+  const row = document.createElement("tr");
+  row.innerHTML = `<td>${head.idx+1}</td><td>${escapeHtml(head.text)}</td><td class="n">${head.ms} ms</td><td class="n">${head.audio_s} s</td><td class="n">${head.since_request_ms} ms</td>`;
+  $("chunks").appendChild(row);
+  log(`TTS #${head.idx+1} ${head.ms} ms → ${head.audio_s} s audio`);
+  if (!pcm.length) return;
+
+  const f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  const ab = playCtx.createBuffer(1, f.length, head.sr);
+  ab.copyToChannel(f, 0);
+  const src = playCtx.createBufferSource();
+  src.buffer = ab; src.connect(playCtx.destination);
+  const startAt = Math.max(playCtx.currentTime + 0.02, nextPlay);
+  src.start(startAt);
+  nextPlay = startAt + ab.duration;
+  if (firstSoundMs === null) {
+    firstSoundMs = Math.round(performance.now() + (startAt - playCtx.currentTime) * 1000 - tStop);
+    if (turn) turn.tFirstSound = tStop + firstSoundMs;
+    log(`first sound ${firstSoundMs} ms after stop`);
+  }
+  sources.push(src);
+  src.onended = () => { sources = sources.filter(s => s !== src); if (!sources.length && turn && turn.done) finishTurn(); };
+  if (state === "busy") { state = "speaking"; setStatus("Danışır… (dayandırmaq üçün düyməyə bas)"); setMic(); }
+  renderMetrics();
+}
+
+// ---------------- recording ----------------
+const WORKLET = `class Rec extends AudioWorkletProcessor { process(i){ const c=i[0]&&i[0][0]; if(c) this.port.postMessage(c.slice(0)); return true; } } registerProcessor('rec', Rec);`;
+
+async function startRec() {
+  if (!playCtx) playCtx = new AudioContext();
+  if (playCtx.state === "suspended") await playCtx.resume();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
+  const ctx = new AudioContext();
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type:"application/javascript"})));
+  const srcNode = ctx.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(ctx, "rec");
+  const chunks = [];
+  node.port.onmessage = e => {
+    chunks.push(e.data);
+    let peak = 0; for (const v of e.data) peak = Math.max(peak, Math.abs(v));
+    $("level").firstChild.style.width = Math.min(100, peak * 140) + "%";
+  };
+  srcNode.connect(node);
+  mic = { ctx, stream, node, chunks };
+  state = "rec"; setMic(); setStatus("Dinləyirəm… bitirdikdə yenidən bas");
+}
+
+async function stopRec() {
+  tStop = performance.now();
+  const { ctx, stream, node, chunks } = mic; mic = null;
+  node.port.onmessage = null; node.disconnect(); stream.getTracks().forEach(t => t.stop());
+  $("level").firstChild.style.width = "0";
+  state = "busy"; setMic(); setStatus("Tanınır…");
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const sr = ctx.sampleRate; await ctx.close();
+  if (n < sr * 0.3) { setStatus("Çox qısa idi, yenidən cəhd edin"); state = "idle"; setMic(); return; }
+  const all = new Float32Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+
+  // resample to 16 kHz mono
+  const outLen = Math.ceil(n * 16000 / sr);
+  const off = new OfflineAudioContext(1, outLen, 16000);
+  const b = off.createBuffer(1, n, sr); b.copyToChannel(all, 0);
+  const s = off.createBufferSource(); s.buffer = b; s.connect(off.destination); s.start();
+  const r = (await off.startRendering()).getChannelData(0);
+  const pcm = new Int16Array(r.length);
+  for (let i = 0; i < r.length; i++) pcm[i] = Math.max(-1, Math.min(1, r[i])) * 32767;
+  const prepMs = Math.round(performance.now() - tStop);
+
+  turn = { chunks: [], prepMs, audioSec: n / sr }; firstSoundMs = null; botEl = null; nextPlay = 0;
+  $("chunks").innerHTML = ""; renderMetrics();
+  ws.send(JSON.stringify({
+    api_key: $("apiKey").value.trim(), base_url: $("baseUrl").value.trim(), model: $("model").value.trim(),
+    reasoning_effort: $("reasoning").value, style: $("style").value, length_scale: parseFloat($("speed").value),
+    min_confidence: parseFloat($("minConf").value || "0"), history,
+  }));
+  ws.send(pcm.buffer);
+}
+
+function stopPlayback() { sources.forEach(s => { try { s.onended = null; s.stop(); } catch {} }); sources = []; nextPlay = 0; }
+function finishTurn() { state = "idle"; setMic(); setStatus("Hazırdır"); }
+
+$("mic").onclick = async () => {
+  try {
+    if (state === "idle") await startRec();
+    else if (state === "rec") await stopRec();
+    else if (state === "speaking") { turn.cancelled = true; stopPlayback(); finishTurn(); }
+  } catch (e) { log("ERROR: " + e.message, true); setStatus("Xəta: " + e.message); state = "idle"; setMic(); }
+};
+$("clear").onclick = () => { history = []; $("chat").innerHTML = ""; };
+
+// ---------------- UI helpers ----------------
+function setMic() {
+  const m = $("mic"); m.className = state === "rec" ? "rec" : state === "busy" ? "busy" : "";
+  m.innerHTML = state === "rec" ? "Dayandır" : state === "busy" ? "Gözləyin…" : state === "speaking" ? "Səsi<br>kəs" : "Danışmağa<br>başla";
+}
+function setStatus(t) { $("status").textContent = t; }
+function addMsg(who, text, meta) {
+  const d = document.createElement("div"); d.className = "msg " + who;
+  d.innerHTML = `<div></div><div class="meta"></div>`;
+  d.firstChild.textContent = text; d.lastChild.textContent = meta;
+  $("chat").appendChild(d); scrollChat(); return d;
+}
+function scrollChat() { $("chat").scrollTop = $("chat").scrollHeight; }
+function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function log(t, err) {
+  const d = document.createElement("div"); if (err) d.className = "err";
+  d.textContent = new Date().toLocaleTimeString() + "  " + t; $("log").appendChild(d); $("log").scrollTop = 1e9;
+}
+function renderMetrics() {
+  const t = turn || {}; const st = t.stt, d = t.done, c = t.chunks || [];
+  const f = (v, u = " ms") => v === undefined || v === null ? "—" : v + u;
+  const synth = c.reduce((a, x) => a + x.ms, 0), aud = c.reduce((a, x) => a + x.audio_s, 0);
+  const rows = [
+    ["Recorded audio", t.audioSec ? t.audioSec.toFixed(2) + " s" : "—"],
+    ["Browser prep (resample)", f(t.prepMs)],
+    ["STT time", f(st && st.ms), true],
+    ["STT speed (RTF)", st ? (st.ms / 1000 / st.audio_seconds).toFixed(3) : "—"],
+    ["STT confidence", st ? st.confidence.toFixed(2) : "—"],
+    ["LLM first token", t.llm && t.llm.skipped ? "skipped" : f(t.llmFirst)],
+    ["LLM total", t.llm && t.llm.skipped ? "skipped" : f(t.llm && t.llm.total_ms)],
+    ["TTS first chunk synth", f(c[0] && c[0].ms), true],
+    ["TTS total synth (all chunks)", c.length ? f(Math.round(synth)) : "—", true],
+    ["TTS audio produced", c.length ? aud.toFixed(2) + " s" : "—"],
+    ["TTS speed (RTF)", c.length && aud ? (synth / 1000 / aud).toFixed(3) : "—"],
+    ["Time to first sound (from stop)", f(firstSoundMs), true],
+    ["Luna first token → first sound", t.tFirstToken && t.tFirstSound ? f(Math.round(t.tFirstSound - t.tFirstToken)) : "—", true],
+    ["First sentence complete → first sound", t.tFirstChunk && t.tFirstSound ? f(Math.round(t.tFirstSound - t.tFirstChunk)) : "—", true],
+    ["Server total (STT→last TTS)", f(d && d.total_ms)],
+  ];
+  $("metrics").innerHTML = rows.map(([k, v, hl]) => `<div class="k">${k}</div><div class="v ${hl ? "hl" : ""}">${v}</div>`).join("");
+}
+
+renderMetrics(); setMic(); loadConfig(); connect();
+</script>
+</body>
+</html>

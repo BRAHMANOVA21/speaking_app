@@ -1,0 +1,10 @@
+{
+ "neutral": 0,
+ "softly": 1,
+ "excited": 2,
+ "playful": 3,
+ "slowly": 4,
+ "tired": 5,
+ "angry": 6,
+ "whispering": 7
+}

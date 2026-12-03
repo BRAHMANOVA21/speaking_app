@@ -1,0 +1,28 @@
+# Python 3.11 or 3.12 (the STT library balbal does not support 3.13 yet).
+# Install PyTorch first (CPU or CUDA build), see README.md.
+
+# STT: LocalDoc/speakwrite-azerbaijani
+balbal>=0.6
+
+# TTS: Matcha-TTS + Vocos (from tts_model/requirements.txt)
+lightning==2.6.1
+hydra-core==1.3.2
+conformer==0.3.2
+diffusers>=0.25,<0.43
+einops
+rich
+matplotlib
+scipy
+soundfile
+librosa
+inflect
+Unidecode
+phonemizer
+gdown
+wget
+
+# Web app
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv

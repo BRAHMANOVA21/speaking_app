@@ -1,0 +1,13 @@
+# Secrets: your Luna key lives here. Never commit it.
+.env
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# PyCharm: keep only the shared run configuration
+.idea/*
+!.idea/runConfigurations/
+
+.DS_Store
